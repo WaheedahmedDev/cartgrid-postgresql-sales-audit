@@ -1,0 +1,32 @@
+Subject: End-of-Month Executive Sales Report & Data Quality Findings
+
+Hi VP of Operations,
+
+Please find attached the end-of-month executive sales report (exported as `report_export.csv`), as requested. This report consolidates our customer, order, and product data, specifically highlighting our high-value customers (total purchases > $50) with completed transactions in the Tech categories. 18 customers met that threshold, with Emma Smith at the top ($1,820.00).
+
+While compiling this report, Elena and I also investigated the recent concerns raised by the customer service team regarding disconnected transactions. I ran a structural data quality check on our production tables and identified a specific issue with "orphan" records. These are active orders in our system that are not linked to any valid customer profile.
+
+Here are the specific findings from my analysis:
+
+### 1. Data Quality Findings
+**Total Orphan Records Found:**
+3 orphan orders (out of 50 total orders). They are order IDs 48, 49 and 50, placed between 16 and 18 November 2023. They point to customer IDs 999, 888 and 777, and none of those customers exist in our customers table. All three are marked "Completed" and all three are Tech purchases (a 4K Monitor, SoundMax Headphones and a Gaming Console), worth $950.00 in total.
+
+### 2. Methodology & Technical Breakdown
+**Why these records were previously hidden:**
+My main sales query uses an INNER JOIN between customers and orders. An INNER JOIN only keeps a row when it finds a match on both sides, so an order whose customer ID does not exist in the customers table is quietly dropped. No error appears and nothing looks wrong, which is why these three orders went unnoticed. Of our 50 orders, the INNER JOIN returns only 47.
+
+To find them, I ran a separate check using a LEFT JOIN that starts from the orders table. A LEFT JOIN keeps every order, and when there is no matching customer it fills the customer side with NULL. Filtering for those NULL customer IDs shows exactly the orders that belong to nobody. The LEFT JOIN covers all 50 orders, and applying the WHERE C.id IS NULL filter returns just those 3 orphan records.
+
+### 3. Reporting Impact
+**How this affects our reporting:**
+Any report built on an INNER JOIN with customers will show 47 orders instead of the real 50, so the row count is off by 3. The revenue is affected too: the $950.00 from these three orders is missing from the customer-level sales figures. Since all three are completed Tech orders, they would have been included in this report if their customers had been valid. The numbers in the attached report are therefore correct for matched customers only, and the true Tech sales total is higher by $950.00 that we cannot currently assign to anyone.
+
+I have included my SQL script (`sales_report_queries.sql`) which details both the consolidated sales query and the specific data quality check used to isolate these orphan records.
+
+Please let me know if you would like me to work with the data engineering team to quarantine or patch these disconnected order records before we finalize the quarterly earnings.
+
+Best regards,
+
+Waheed Ahmed Mohamed Mahmoud
+Junior Database Analyst, CartGrid E-commerce
